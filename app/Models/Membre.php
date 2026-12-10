@@ -6,5 +6,10 @@ use Illuminate\Database\Eloquent\Model;
 
 class Membre extends Model
 {
-    //
+    protected $fillable = ['nom', 'prenom', 'email', 'telephone'];
+
+    public function emprunts()
+    {
+        return $this->hasMany(Emprunt::class);
+    }
 }
