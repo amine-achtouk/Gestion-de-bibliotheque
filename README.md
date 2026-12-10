@@ -1,129 +1,169 @@
-# 📚 Gestion de Bibliothèque (Library Management System)
-
-Une application web développée avec **Laravel** permettant de gérer une bibliothèque : enregistrement des livres par catégories, gestion des membres et suivi complet des emprunts et des retours.
-
+# 📚 Bibliothèque: Library Management App
+ 
+A web application built with **Laravel** to manage a library: books, categories, members, and loans (*emprunts*).
+ 
+> Personal learning project: built from scratch to practice Laravel (MVC, Eloquent, CRUD, relationships, authentication, REST API).
+ 
 ---
-
-## 💡 Concept du Projet
-
-L'objectif est de concevoir un système de gestion complet permettant à un administrateur de :
-* Organiser les livres par catégories (Roman, Sciences, Histoire, etc.).
-* Gérer le catalogue des livres (quantités disponibles, couvertures, ISBN).
-* Enregistrer et rechercher les membres de la bibliothèque.
-* Suivre les emprunts en temps réel (qui a emprunté quel livre, quand, et la date de retour).
-
+ 
+## ✨ Features
+ 
+- **Categories**: full CRUD
+- **Books**: full CRUD, cover image upload, category selection
+- **Members**: full CRUD, search by name / first name / email, pagination
+- **Loans (Emprunts)**
+  - Borrow a book (stock check: no loan if all copies are out)
+  - Return a book (sets the real return date)
+  - List of overdue loans
+  - Loan history per member
+- **Authentication**: only the librarian (admin) can access the app
+- **REST API** for books (Laravel Resources + Sanctum)
+ 
 ---
-
-## 🗄️ Architecture de la Base de Données
-
-```text
+ 
+## 🧰 Tech Stack
+ 
+| Layer | Technology |
+|---|---|
+| Backend | Laravel 13, PHP 8.3+ |
+| Database | MySQL / MariaDB |
+| Frontend | Blade + Bootstrap 5 |
+| ORM | Eloquent |
+| API Auth | Laravel Sanctum |
+ 
+---
+ 
+## 🗄️ Database Schema
+ 
+```
 categories ──< livres ──< emprunts >── membres
 ```
-
-### 1. Table `categories`
-| Colonne | Type | Contraintes |
-| :--- | :--- | :--- |
-| `id` | `BIGINT` | Clé primaire (PK), Auto-increment |
-| `nom` | `VARCHAR` | Unique, Requis |
-
-### 2. Table `livres`
-| Colonne | Type | Contraintes |
-| :--- | :--- | :--- |
-| `id` | `BIGINT` | Clé primaire (PK), Auto-increment |
-| `titre` | `VARCHAR` | Requis |
-| `auteur` | `VARCHAR` | Requis |
-| `isbn` | `VARCHAR` | Unique, Requis |
-| `annee_publication` | `INTEGER` | Nullable (Optionnel) |
-| `quantite` | `INTEGER` | Nombre d'exemplaires disponibles |
-| `couverture` | `VARCHAR` | Nullable (Chemin de l'image) |
-| `categorie_id` | `BIGINT` | Clé étrangère (FK) $\rightarrow$ `categories.id` |
-
-### 3. Table `membres`
-| Colonne | Type | Contraintes |
-| :--- | :--- | :--- |
-| `id` | `BIGINT` | Clé primaire (PK), Auto-increment |
-| `nom` | `VARCHAR` | Requis |
-| `prenom` | `VARCHAR` | Requis |
-| `email` | `VARCHAR` | Unique, Requis |
-| `telephone` | `VARCHAR` | Nullable (Optionnel) |
-
-### 4. Table `emprunts`
-| Colonne | Type | Contraintes |
-| :--- | :--- | :--- |
-| `id` | `BIGINT` | Clé primaire (PK), Auto-increment |
-| `livre_id` | `BIGINT` | Clé étrangère (FK) $\rightarrow$ `livres.id` |
-| `membre_id` | `BIGINT` | Clé étrangère (FK) $\rightarrow$ `membres.id` |
-| `date_emprunt` | `DATE` | Requis |
-| `date_retour_prevue` | `DATE` | Requis |
-| `date_retour_reelle` | `DATE` | Nullable (`NULL` = livre non encore retourné) |
-
+ 
+**categories**: `id`, `nom` (unique), timestamps
+ 
+**livres**: `id`, `titre`, `auteur`, `isbn` (unique), `annee_publication` (nullable), `quantite`, `couverture` (nullable), `categorie_id` (FK), timestamps
+ 
+**membres**: `id`, `nom`, `prenom`, `email` (unique), `telephone` (nullable), timestamps
+ 
+**emprunts**: `id`, `livre_id` (FK), `membre_id` (FK), `date_emprunt`, `date_retour_prevue`, `date_retour_reelle` (nullable), timestamps
+ 
+### Relationships
+ 
+| Model | Relationships |
+|---|---|
+| `Categorie` | `hasMany(Livre)` |
+| `Livre` | `belongsTo(Categorie)`, `hasMany(Emprunt)` |
+| `Membre` | `hasMany(Emprunt)` |
+| `Emprunt` | `belongsTo(Livre)`, `belongsTo(Membre)` |
+ 
 ---
-
-## 🔗 Relations Eloquent (Models)
-
-> **Règle d'or :** Le modèle qui possède la clé étrangère (`xxx_id`) utilise `belongsTo`.
-
-| Model | Relations |
-| :--- | :--- |
-| **`Categorie`** | `hasMany(Livre::class)` |
-| **`Livre`** | `belongsTo(Categorie::class)` + `hasMany(Emprunt::class)` |
-| **`Membre`** | `hasMany(Emprunt::class)` |
-| **`Emprunt`** | `belongsTo(Livre::class)` + `belongsTo(Membre::class)` |
-
+ 
+## 📏 Business Rules
+ 
+1. A book cannot be borrowed if all its copies are already out (unreturned loans ≥ `quantite`).
+2. `date_emprunt` is set automatically to today; `date_retour_prevue` = today + 14 days.
+3. The **Return** button fills `date_retour_reelle` with today's date.
+4. A loan is **overdue** when `date_retour_prevue` has passed and `date_retour_reelle` is `NULL`.
+ 
 ---
-
-## 🚀 Feuille de Route (Étapes de Développement)
-
-- [ ] **Étape 1 : Base de données & Modèles**
-  - Création des Migrations, Models, configuration de `$fillable` et Seeders.
-- [ ] **Étape 2 : CRUD des Catégories**
-  - Gestion simple des catégories (Ajout, Affichage, Modification, Suppression).
-- [ ] **Étape 3 : CRUD des Livres**
-  - Gestion complète des livres avec upload de l'image de couverture et sélection de la catégorie (`<select>`).
-- [ ] **Étape 4 : CRUD des Membres & Recherche**
-  - Gestion des adhérents avec barre de recherche dynamique (par nom, prénom ou email).
-- [ ] **Étape 5 : Logique des Emprunts**
-  - Enregistrement d'un emprunt (vérification de la disponibilité et décrémentation du stock).
-  - Gestion des retours (mise à jour de `date_retour_reelle` et incrémentation du stock).
-- [ ] **Étape 6 : Authentification**
-  - Sécurisation de l'application (accès réservé uniquement à l'administrateur/bibliothécaire).
-- [ ] **Étape 7 : API REST**
-  - Création d'endpoints API pour exposer la liste et les détails des livres au format JSON.
-
+ 
+## 🚀 Installation
+ 
+### Requirements
+ 
+- PHP 8.3+
+- Composer
+- MySQL or MariaDB
+ 
+### Steps
+ 
+```bash
+# 1. Create the project (or clone it)
+composer create-project laravel/laravel bibliotheque
+cd bibliotheque
+ 
+# 2. Configure the database in .env
+#    DB_CONNECTION=mysql
+#    DB_HOST=127.0.0.1
+#    DB_PORT=3306
+#    DB_DATABASE=bibliotheque
+#    DB_USERNAME=root
+#    DB_PASSWORD=
+ 
+# 3. Run migrations and seeders
+php artisan migrate --seed
+ 
+# 4. Link the storage folder (for cover images)
+php artisan storage:link
+ 
+# 5. Start the development server
+php artisan serve
+```
+ 
+Open <http://127.0.0.1:8000>.
+ 
 ---
-
-## 🛠️ Installation Locale
-
-1. **Cloner le projet :**
-   ```bash
-   git clone https://github.com/votre-utilisateur/gestion-bibliotheque.git
-   cd gestion-bibliotheque
-   ```
-
-2. **Installer les dépendances :**
-   ```bash
-   composer install
-   npm install && npm run build
-   ```
-
-3. **Configurer l'environnement :**
-   ```bash
-   cp .env.example .env
-   php artisan key:generate
-   ```
-   *(Configurez vos accès à la base de données dans le fichier `.env`)*
-
-4. **Exécuter les migrations et les seeders :**
-   ```bash
-   php artisan migrate --seed
-   ```
-
-5. **Créer le lien symbolique pour les images de couverture :**
-   ```bash
-   php artisan storage:link
-   ```
-
-6. **Lancer le serveur :**
-   ```bash
-   php artisan serve
-   ```
+ 
+## 🧱 Useful Artisan Commands
+ 
+```bash
+php artisan make:model Livre -m                       # model + migration
+php artisan make:controller LivreController --resource --model=Livre
+php artisan make:seeder CategorieSeeder
+php artisan migrate                                   # run migrations
+php artisan migrate:rollback                          # undo last batch
+php artisan migrate:fresh --seed                      # reset DB + seed
+php artisan route:list                                # list routes
+php artisan tinker                                    # interactive shell
+```
+ 
+---
+ 
+## 📁 Project Structure
+ 
+```
+bibliotheque/
+├── app/
+│   ├── Http/Controllers/    # CategorieController, LivreController, MembreController, EmpruntController
+│   └── Models/              # Categorie, Livre, Membre, Emprunt
+├── database/
+│   ├── migrations/
+│   └── seeders/
+├── resources/views/
+│   ├── layouts/app.blade.php
+│   ├── categories/ livres/ membres/ emprunts/
+├── routes/
+│   ├── web.php
+│   └── api.php
+└── .env
+```
+ 
+---
+ 
+## 🗺️ Roadmap
+ 
+- [ ] **Phase 1**: Migrations, Models, `$fillable`, Seeders
+- [ ] **Phase 2**: CRUD Categories
+- [ ] **Phase 3**: CRUD Books (cover upload + category `<select>`)
+- [ ] **Phase 4**: CRUD Members + search + pagination
+- [ ] **Phase 5**: Loans logic (stock check, return, overdue list, history)
+- [ ] **Phase 6**: Authentication, middleware, policies
+- [ ] **Phase 7**: REST API with Resources + Sanctum
+- [ ] **Phase 8**: Feature tests
+ 
+---
+ 
+## 🔒 Security Notes
+ 
+- Never commit the `.env` file.
+- Every form includes `@csrf`.
+- All input is validated server-side.
+- Mass assignment is restricted with `$fillable`.
+- Authorization is enforced server-side (hiding a button is not security).
+ 
+---
+ 
+## 📝 License
+ 
+Personal educational project.
+ 
